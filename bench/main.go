@@ -256,6 +256,7 @@ type result struct {
 	P50us     float64 `json:"p50_us,omitempty"`
 	P99us     float64 `json:"p99_us,omitempty"`
 	DiskMB    float64 `json:"disk_mb,omitempty"`
+	WriteAmp  float64 `json:"write_amplification,omitempty"`
 }
 
 func percentile(d []time.Duration, p float64) float64 {
@@ -385,6 +386,12 @@ func run(name, root string, cfg config) ([]result, error) {
 	}
 	add(result{Workload: fmt.Sprintf("bulk load, batches of %d", cfg.batch), Ops: cfg.loadKeys,
 		Seconds: time.Since(start).Seconds()})
+	if be, ok := e.(*brownoutEngine); ok {
+		st := be.db.Stats()
+		out = append(out, result{Engine: name, Workload: "write amplification, bulk load", WriteAmp: st.WriteAmplification()})
+		fmt.Fprintf(os.Stderr, "  %-9s write amplification %.2f (%d flushes, %d compactions)\n",
+			name, st.WriteAmplification(), st.Flushes, st.Compactions)
+	}
 	e.close()
 	// Reopen so reads come from the files, not a warm write path.
 	if e, err = open(dir); err != nil {
@@ -526,6 +533,10 @@ func markdown(all []result, meta map[string]any) string {
 		for _, e := range engines {
 			r := cell[[2]string{w, e}]
 			switch {
+			case r.WriteAmp > 0:
+				fmt.Fprintf(&b, " %.1fx |", r.WriteAmp)
+			case r.Workload == "write amplification, bulk load":
+				b.WriteString(" not measured |")
 			case r.DiskMB > 0:
 				fmt.Fprintf(&b, " %.1f MB |", r.DiskMB)
 			case r.P99us > 0:
