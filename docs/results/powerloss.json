@@ -1,0 +1,19 @@
+{
+  "mode": "powerloss",
+  "seed": 46109288698,
+  "iterations": 25000,
+  "acked_writes": 17899388,
+  "keys_checked": 27007857,
+  "in_doubt_writes_that_landed": 1637,
+  "crashes_during_recovery": 3703,
+  "torn_tails": 2133,
+  "partial_tails": 3213,
+  "dropped_tails": 4270,
+  "lost_directory_entries": 61465,
+  "recoveries_that_skipped_a_torn_log_tail": 4880,
+  "flushes": 173924,
+  "compactions": 61039,
+  "table_entries_checksummed": 29203540,
+  "elapsed_seconds": 246.724173664,
+  "failures": 0
+}

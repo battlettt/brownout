@@ -1,0 +1,16 @@
+## brownout, 50 clients, pipeline 1
+"test","rps","avg_latency_ms","min_latency_ms","p50_latency_ms","p95_latency_ms","p99_latency_ms","max_latency_ms"
+"SET","49019.61","0.914","0.408","0.823","1.175","3.071","14.887"
+"GET","103626.95","0.274","0.016","0.263","0.447","0.543","4.351"
+## brownout, 50 clients, pipeline 16
+"test","rps","avg_latency_ms","min_latency_ms","p50_latency_ms","p95_latency_ms","p99_latency_ms","max_latency_ms"
+"SET","267379.66","2.833","0.776","2.007","8.623","11.791","21.695"
+"GET","754717.00","0.961","0.048","0.767","2.359","4.695","13.959"
+## redis-aof-always, 50 clients, pipeline 1
+"test","rps","avg_latency_ms","min_latency_ms","p50_latency_ms","p95_latency_ms","p99_latency_ms","max_latency_ms"
+"SET","50903.54","0.928","0.520","0.951","1.239","1.559","11.527"
+"GET","122624.16","0.213","0.064","0.215","0.247","0.279","0.679"
+## redis-aof-always, 50 clients, pipeline 16
+"test","rps","avg_latency_ms","min_latency_ms","p50_latency_ms","p95_latency_ms","p99_latency_ms","max_latency_ms"
+"SET","322061.19","2.404","0.712","2.495","3.095","4.343","7.039"
+"GET","1058201.12","0.690","0.256","0.695","0.903","0.967","1.127"

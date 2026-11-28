@@ -1,0 +1,210 @@
+{
+  "meta": {
+    "arch": "amd64",
+    "cpus": 4,
+    "go": "go1.26.11",
+    "host": "runnervm3lb7s",
+    "key_bytes": 16,
+    "os": "linux",
+    "value_bytes": 100,
+    "when": "2026-11-28T04:51:18Z"
+  },
+  "results": [
+    {
+      "engine": "brownout",
+      "workload": "durable put, 1 writer",
+      "ops": 2000,
+      "seconds": 0.741871775,
+      "ops_per_sec": 2695.8836653409544,
+      "p50_us": 356,
+      "p99_us": 541
+    },
+    {
+      "engine": "brownout",
+      "workload": "durable put, 32 writers",
+      "ops": 32000,
+      "seconds": 1.230124264,
+      "ops_per_sec": 26013.63206668688,
+      "p50_us": 836,
+      "p99_us": 1392
+    },
+    {
+      "engine": "brownout",
+      "workload": "bulk load, batches of 1000",
+      "ops": 500000,
+      "seconds": 2.109467537,
+      "ops_per_sec": 237026.63882236363
+    },
+    {
+      "engine": "brownout",
+      "workload": "write amplification, bulk load",
+      "ops": 0,
+      "seconds": 0,
+      "ops_per_sec": 0,
+      "write_amplification": 3.9996519495798317
+    },
+    {
+      "engine": "brownout",
+      "workload": "random get, 8 readers",
+      "ops": 400000,
+      "seconds": 0.293340448,
+      "ops_per_sec": 1363603.290058383
+    },
+    {
+      "engine": "brownout",
+      "workload": "full scan",
+      "ops": 500000,
+      "seconds": 0.096648666,
+      "ops_per_sec": 5173377.1472852
+    },
+    {
+      "engine": "brownout",
+      "workload": "disk after bulk load",
+      "ops": 0,
+      "seconds": 0,
+      "ops_per_sec": 0,
+      "disk_mb": 57.70076274871826
+    },
+    {
+      "engine": "bbolt",
+      "workload": "durable put, 1 writer",
+      "ops": 2000,
+      "seconds": 0.813332646,
+      "ops_per_sec": 2459.0184715147902,
+      "p50_us": 380,
+      "p99_us": 781
+    },
+    {
+      "engine": "bbolt",
+      "workload": "durable put, 32 writers",
+      "ops": 32000,
+      "seconds": 11.873126657,
+      "ops_per_sec": 2695.1620179284337,
+      "p50_us": 11899,
+      "p99_us": 13980
+    },
+    {
+      "engine": "bbolt",
+      "workload": "bulk load, batches of 1000",
+      "ops": 500000,
+      "seconds": 30.93343436,
+      "ops_per_sec": 16163.740313508468
+    },
+    {
+      "engine": "bbolt",
+      "workload": "random get, 8 readers",
+      "ops": 400000,
+      "seconds": 0.568977563,
+      "ops_per_sec": 703015.4192565235
+    },
+    {
+      "engine": "bbolt",
+      "workload": "full scan",
+      "ops": 500000,
+      "seconds": 0.018217836,
+      "ops_per_sec": 27445630.754388172
+    },
+    {
+      "engine": "bbolt",
+      "workload": "disk after bulk load",
+      "ops": 0,
+      "seconds": 0,
+      "ops_per_sec": 0,
+      "disk_mb": 112.41796875
+    },
+    {
+      "engine": "sqlite",
+      "workload": "durable put, 1 writer",
+      "ops": 2000,
+      "seconds": 0.505839126,
+      "ops_per_sec": 3953.826221026643,
+      "p50_us": 168,
+      "p99_us": 588
+    },
+    {
+      "engine": "sqlite",
+      "workload": "durable put, 32 writers",
+      "ops": 32000,
+      "seconds": 6.764114603,
+      "ops_per_sec": 4730.848289561423,
+      "p50_us": 4419,
+      "p99_us": 32153
+    },
+    {
+      "engine": "sqlite",
+      "workload": "bulk load, batches of 1000",
+      "ops": 500000,
+      "seconds": 44.483889288,
+      "ops_per_sec": 11240.024377429612
+    },
+    {
+      "engine": "sqlite",
+      "workload": "random get, 8 readers",
+      "ops": 400000,
+      "seconds": 4.997432953,
+      "ops_per_sec": 80041.09384996886
+    },
+    {
+      "engine": "sqlite",
+      "workload": "full scan",
+      "ops": 500000,
+      "seconds": 0.316661389,
+      "ops_per_sec": 1578973.684095095
+    },
+    {
+      "engine": "sqlite",
+      "workload": "disk after bulk load",
+      "ops": 0,
+      "seconds": 0,
+      "ops_per_sec": 0,
+      "disk_mb": 66.671875
+    },
+    {
+      "engine": "pebble",
+      "workload": "durable put, 1 writer",
+      "ops": 2000,
+      "seconds": 0.625089499,
+      "ops_per_sec": 3199.5418307291066,
+      "p50_us": 304,
+      "p99_us": 424
+    },
+    {
+      "engine": "pebble",
+      "workload": "durable put, 32 writers",
+      "ops": 32000,
+      "seconds": 0.748153059,
+      "ops_per_sec": 42771.99647191445,
+      "p50_us": 720,
+      "p99_us": 1299
+    },
+    {
+      "engine": "pebble",
+      "workload": "bulk load, batches of 1000",
+      "ops": 500000,
+      "seconds": 1.276635327,
+      "ops_per_sec": 391654.52296777937
+    },
+    {
+      "engine": "pebble",
+      "workload": "random get, 8 readers",
+      "ops": 400000,
+      "seconds": 2.026760389,
+      "ops_per_sec": 197359.29425646574
+    },
+    {
+      "engine": "pebble",
+      "workload": "full scan",
+      "ops": 500000,
+      "seconds": 0.064362204,
+      "ops_per_sec": 7768534.464730263
+    },
+    {
+      "engine": "pebble",
+      "workload": "disk after bulk load",
+      "ops": 0,
+      "seconds": 0,
+      "ops_per_sec": 0,
+      "disk_mb": 54.585083961486816
+    }
+  ]
+}

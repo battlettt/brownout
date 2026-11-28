@@ -1,0 +1,18 @@
+caught: commit does not fsync the log
+    powerloss_test.go:26: round 1 (seed 1): key "w02/k000132": want "e=1 w=2 n=509" (296 bytes), got <absent> (worker 2 last acked n=509 in epoch 1)
+caught: new log's directory entry not fsynced before use
+    powerloss_test.go:26: round 17 (seed 1): key "w01/k000063": want "e=17 w=1 n=78" (124 bytes), got "e=16 w=1 n=18" (238 bytes) (worker 1 last acked n=78 in epoch 17)
+caught: table file contents not fsynced
+    powerloss_test.go:26: round 1: recovery failed: opening level-0 table 59: sstable: corrupt: bad magic
+caught: new tables' directory entries not fsynced before the manifest names them
+    powerloss_test.go:26: round 409: recovery failed: opening level-0 table 24970: /data/024970.sst: file does not exist
+caught: manifest temp file not fsynced before rename
+    powerloss_test.go:26: round 1: recovery failed: sstable: corrupt: manifest length mismatch
+caught: manifest rename not made durable
+    powerloss_test.go:26: round 1: recovery failed: opening level-0 table 42: /data/000042.sst: file does not exist
+caught: old log deleted before the manifest stops needing it
+    powerloss_test.go:26: round 5 (seed 1): key "w00/k000006": want "e=5 w=0 n=37" (274 bytes), got "e=3 w=0 n=13" (259 bytes) (worker 0 last acked n=65 in epoch 5)
+caught: recovery creates the new log before recording it in the manifest
+    powerloss_test.go:26: round 44: recovery failed: sstable: corrupt: log 2633 is not the newest but has 48 unreadable bytes (checksum mismatch at offset 11464)
+
+8/8 mutations caught
