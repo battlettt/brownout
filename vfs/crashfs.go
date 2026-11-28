@@ -44,8 +44,8 @@ type CrashFS struct {
 	// MetadataPrefix makes unsynced directory operations survive as a
 	// prefix (journaling filesystem) instead of an arbitrary subset.
 	MetadataPrefix bool
-	dirs    map[string]bool
-	locks   map[string]bool
+	dirs           map[string]bool
+	locks          map[string]bool
 }
 
 type metaOp struct {

@@ -1,0 +1,76 @@
+# Long runs that would melt a laptop: thousands of crashes and the full
+# benchmark. Triggered by hand and weekly. Results are uploaded as artifacts
+# and copied into docs/ by hand.
+name: proving-ground
+
+on:
+  workflow_dispatch:
+    inputs:
+      sigkill_rounds:
+        default: "400"
+      powerloss_rounds:
+        default: "20000"
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  crash:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - run: go build -o crashtest ./cmd/crashtest
+      - name: SIGKILL
+        run: ./crashtest sigkill -dir "$RUNNER_TEMP/sigkill" -rounds ${{ inputs.sigkill_rounds || '400' }} -seed ${{ github.run_id }} -json sigkill.json | tail -n 40
+      - name: Power loss
+        run: ./crashtest powerloss -rounds ${{ inputs.powerloss_rounds || '20000' }} -seed ${{ github.run_id }} -json powerloss.json
+      - name: Mutation check
+        run: ITERS=3000 python3 scripts/mutate.py | tee mutations.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proving-ground-crash
+          path: |
+            *.json
+            mutations.txt
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: bench/go.sum
+      - name: Full benchmark
+        working-directory: bench
+        run: go run . -scale 1 -md ../bench.md -json ../bench.json
+      - name: redis-benchmark, brownout vs Redis with appendfsync always
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq redis-server redis-tools >/dev/null
+          sudo systemctl stop redis-server || true
+          go build -o brownout ./cmd/brownout
+          ./brownout serve -dir "$RUNNER_TEMP/data" -addr 127.0.0.1:6380 &
+          redis-server --port 6381 --save "" --appendonly yes --appendfsync always --dir "$RUNNER_TEMP" --daemonize yes
+          sleep 1
+          for p in 6380 6381; do
+            name=brownout; [ $p = 6381 ] && name="redis-aof-always"
+            for pipe in 1 16; do
+              echo "## $name, 50 clients, pipeline $pipe"
+              redis-benchmark -p $p -t set,get -n 200000 -c 50 -r 1000000 -d 100 -P $pipe --csv
+            done
+          done | tee redis-bench.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proving-ground-bench
+          path: |
+            bench.md
+            bench.json
+            redis-bench.txt

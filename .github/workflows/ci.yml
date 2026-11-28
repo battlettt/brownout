@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests (race detector)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+
+  crash:
+    name: crash harness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - run: go build -o crashtest ./cmd/crashtest
+      - name: SIGKILL a real process 60 times, with torn log tails
+        run: ./crashtest sigkill -dir "$RUNNER_TEMP/sigkill" -rounds 60 -seed ${{ github.run_number }} -json sigkill.json
+      - name: Cut simulated power 2000 times
+        run: ./crashtest powerloss -rounds 2000 -seed ${{ github.run_number }} -json powerloss.json
+      - name: The harness must catch deliberately broken builds
+        run: python3 scripts/mutate.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crash-results
+          path: "*.json"
+
+  bench:
+    name: benchmark smoke + redis-benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: bench/go.sum
+      - name: Short benchmark against bbolt, SQLite and Pebble
+        working-directory: bench
+        run: go run . -scale 0.05 -md ../bench-smoke.md
+      - name: redis-cli and redis-benchmark against brownout
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq redis-tools >/dev/null
+          go build -o brownout ./cmd/brownout
+          ./brownout serve -dir "$RUNNER_TEMP/data" -addr 127.0.0.1:6380 &
+          sleep 1
+          redis-cli -p 6380 PING
+          redis-cli -p 6380 SET greeting hello
+          test "$(redis-cli -p 6380 GET greeting)" = hello
+          redis-benchmark -p 6380 -t set,get -n 20000 -c 50 -r 100000 -q | tee redis-bench-smoke.txt
+          redis-benchmark -p 6380 -t set,get -n 20000 -c 50 -r 100000 -P 16 -q | tee -a redis-bench-smoke.txt
+          kill %1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-smoke
+          path: |
+            bench-smoke.md
+            redis-bench-smoke.txt

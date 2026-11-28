@@ -151,12 +151,12 @@ func (it *Iter) load() {
 	}
 }
 
-func (it *Iter) First()               { it.n = it.t.head.next[0].Load(); it.load() }
-func (it *Iter) SeekGE(key []byte)    { it.n = it.t.seekGE(key); it.load() }
-func (it *Iter) Next()                { it.n = it.n.next[0].Load(); it.load() }
-func (it *Iter) Valid() bool          { return it.n != nil }
-func (it *Iter) Key() []byte          { return it.n.key }
-func (it *Iter) Value() []byte        { return it.ent.value }
-func (it *Iter) Tombstone() bool      { return it.ent.tombstone }
-func (it *Iter) Err() error           { return nil }
-func (it *Iter) Close() error         { return nil }
+func (it *Iter) First()            { it.n = it.t.head.next[0].Load(); it.load() }
+func (it *Iter) SeekGE(key []byte) { it.n = it.t.seekGE(key); it.load() }
+func (it *Iter) Next()             { it.n = it.n.next[0].Load(); it.load() }
+func (it *Iter) Valid() bool       { return it.n != nil }
+func (it *Iter) Key() []byte       { return it.n.key }
+func (it *Iter) Value() []byte     { return it.ent.value }
+func (it *Iter) Tombstone() bool   { return it.ent.tombstone }
+func (it *Iter) Err() error        { return nil }
+func (it *Iter) Close() error      { return nil }
