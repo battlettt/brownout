@@ -1,0 +1,5 @@
+/brownout
+/crashtest
+*.test
+*.out
+/results/
