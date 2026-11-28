@@ -23,7 +23,10 @@ var ErrCrashed = errors.New("vfs: simulated power loss")
 //     (a torn sector).
 //   - Directory entries (creates, renames, removes) are durable only after
 //     SyncDir on the parent directory. Fsyncing a new file does not make its
-//     name survive. A rename that was not followed by SyncDir is undone.
+//     name survive. Unsynced directory operations survive as an arbitrary
+//     subset, applied in order: a later remove can persist while an earlier
+//     rename is lost. That is the worst case POSIX allows; a journaling
+//     filesystem would keep a prefix instead (MetadataPrefix).
 //
 // A test runs the database on a CrashFS, cuts the power with CrashAfter or
 // Crash, then calls Image to get the disk as a rebooted machine would find it.
@@ -35,9 +38,36 @@ type CrashFS struct {
 	syncErr error // if set, the next Sync or SyncDir fails with it
 
 	names   map[string]*inode // namespace as the running process sees it
-	durable map[string]*inode // namespace as the disk would show it after a crash
+	durable map[string]*inode // namespace as of the last SyncDir
+	pending []metaOp          // directory operations since the last SyncDir
+
+	// MetadataPrefix makes unsynced directory operations survive as a
+	// prefix (journaling filesystem) instead of an arbitrary subset.
+	MetadataPrefix bool
 	dirs    map[string]bool
 	locks   map[string]bool
+}
+
+type metaOp struct {
+	kind          byte // 'c'reate, 'r'ename, 'd'elete
+	name, newname string
+	ino           *inode
+}
+
+func applyMeta(ns map[string]*inode, op metaOp) {
+	switch op.kind {
+	case 'c':
+		ns[op.name] = op.ino
+	case 'r':
+		if ns[op.name] == op.ino {
+			delete(ns, op.name)
+		}
+		ns[op.newname] = op.ino
+	case 'd':
+		if ns[op.name] == op.ino {
+			delete(ns, op.name)
+		}
+	}
 }
 
 type inode struct {
@@ -113,25 +143,40 @@ func (fs *CrashFS) Image(rng *rand.Rand) (*CrashFS, TornStats) {
 		panic("vfs: Image called on a live CrashFS")
 	}
 	var st TornStats
-	for name, ino := range fs.names {
-		if d, ok := fs.durable[name]; !ok || d != ino {
+	ns := map[string]*inode{}
+	for k, v := range fs.durable {
+		ns[k] = v
+	}
+	cut := len(fs.pending)
+	if fs.MetadataPrefix {
+		cut = rng.Intn(len(fs.pending) + 1)
+	}
+	for i, op := range fs.pending {
+		keep := i < cut
+		if !fs.MetadataPrefix {
+			keep = rng.Intn(2) == 0
+		}
+		if keep {
+			applyMeta(ns, op)
+		} else {
 			st.LostEntries++
 		}
 	}
 	out := NewCrashFS()
+	out.MetadataPrefix = fs.MetadataPrefix
 	for d := range fs.dirs {
 		out.dirs[d] = true
 	}
 	// Two names can share an inode (after a rename that was never synced
 	// away), so copy each inode once.
 	copies := map[*inode]*inode{}
-	keys := make([]string, 0, len(fs.durable))
-	for k := range fs.durable {
+	keys := make([]string, 0, len(ns))
+	for k := range ns {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys) // deterministic for a given seed
 	for _, name := range keys {
-		ino := fs.durable[name]
+		ino := ns[name]
 		c, ok := copies[ino]
 		if !ok {
 			data := append([]byte(nil), ino.data[:ino.synced]...)
@@ -190,6 +235,7 @@ func (fs *CrashFS) Create(name string) (File, error) {
 	}
 	ino := &inode{}
 	fs.names[name] = ino
+	fs.pending = append(fs.pending, metaOp{kind: 'c', name: name, ino: ino})
 	return &crashFile{fs: fs, ino: ino, name: name, writable: true}, nil
 }
 
@@ -218,6 +264,7 @@ func (fs *CrashFS) Rename(oldname, newname string) error {
 	}
 	delete(fs.names, oldname)
 	fs.names[newname] = ino
+	fs.pending = append(fs.pending, metaOp{kind: 'r', name: oldname, newname: newname, ino: ino})
 	return nil
 }
 
@@ -227,10 +274,12 @@ func (fs *CrashFS) Remove(name string) error {
 	if err := fs.step(); err != nil {
 		return err
 	}
-	if _, ok := fs.names[name]; !ok {
+	ino, ok := fs.names[name]
+	if !ok {
 		return &notExistError{name}
 	}
 	delete(fs.names, name)
+	fs.pending = append(fs.pending, metaOp{kind: 'd', name: name, ino: ino})
 	return nil
 }
 
@@ -278,18 +327,15 @@ func (fs *CrashFS) SyncDir(dir string) error {
 		return err
 	}
 	dir = filepath.Clean(dir)
-	for name := range fs.durable {
-		if filepath.Dir(name) == dir {
-			if _, ok := fs.names[name]; !ok {
-				delete(fs.durable, name)
-			}
+	rest := fs.pending[:0]
+	for _, op := range fs.pending {
+		if filepath.Dir(op.name) == dir {
+			applyMeta(fs.durable, op)
+		} else {
+			rest = append(rest, op)
 		}
 	}
-	for name, ino := range fs.names {
-		if filepath.Dir(name) == dir {
-			fs.durable[name] = ino
-		}
-	}
+	fs.pending = rest
 	return nil
 }
 
@@ -413,4 +459,9 @@ func (fs *CrashFS) WriteFile(name string, data []byte) {
 	ino := &inode{data: append([]byte(nil), data...), synced: len(data)}
 	fs.names[name] = ino
 	fs.durable[name] = ino
+	for i := range fs.pending {
+		if fs.pending[i].name == name || fs.pending[i].newname == name {
+			fs.pending[i].kind = 0 // superseded
+		}
+	}
 }
