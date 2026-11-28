@@ -531,12 +531,14 @@ func markdown(all []result, meta map[string]any) string {
 	for _, w := range workloads {
 		fmt.Fprintf(&b, "| %s |", w)
 		for _, e := range engines {
-			r := cell[[2]string{w, e}]
+			r, ok := cell[[2]string{w, e}]
+			if !ok {
+				b.WriteString(" n/a |")
+				continue
+			}
 			switch {
 			case r.WriteAmp > 0:
 				fmt.Fprintf(&b, " %.1fx |", r.WriteAmp)
-			case r.Workload == "write amplification, bulk load":
-				b.WriteString(" not measured |")
 			case r.DiskMB > 0:
 				fmt.Fprintf(&b, " %.1f MB |", r.DiskMB)
 			case r.P99us > 0:
