@@ -1,7 +1,5 @@
 package sstable
 
-import "hash/fnv"
-
 // A bloom filter answers "is this key definitely not in the table?" so a Get
 // for a missing key can skip reading a data block. 10 bits per key with 7
 // probes gives about a 1% false-positive rate.
@@ -10,10 +8,14 @@ const (
 	numProbes  = 7
 )
 
+// keyHash is 64-bit FNV-1a, written out so it does not allocate.
 func keyHash(key []byte) uint64 {
-	h := fnv.New64a()
-	h.Write(key)
-	return h.Sum64()
+	h := uint64(14695981039346656037)
+	for _, c := range key {
+		h ^= uint64(c)
+		h *= 1099511628211
+	}
+	return h
 }
 
 func buildBloom(hashes []uint64) []byte {

@@ -199,21 +199,28 @@ func (w *Writer) Finish() (Meta, error) {
 // memory; data blocks are read on demand.
 type Reader struct {
 	f       vfs.File
+	data    []byte // the whole file, memory-mapped
+	unmap   func() error
 	size    int64
 	index   []indexEntry
 	bloom   []byte
 	entries int
 }
 
-func readChecked(f vfs.File, off, length uint64, what string) ([]byte, error) {
-	if length < 4 {
-		return nil, corruptf("%s: length %d", what, length)
+func (r *Reader) readChecked(off, length uint64, what string) ([]byte, error) {
+	if length < 4 || off+length > uint64(r.size) {
+		return nil, corruptf("%s: bad extent %d+%d", what, off, length)
 	}
-	buf := make([]byte, length)
-	if _, err := f.ReadAt(buf, int64(off)); err != nil && err != io.EOF {
-		return nil, err
-	} else if err == io.EOF {
-		return nil, corruptf("%s: truncated", what)
+	var buf []byte
+	if r.data != nil {
+		buf = r.data[off : off+length]
+	} else {
+		buf = make([]byte, length)
+		if _, err := r.f.ReadAt(buf, int64(off)); err != nil && err != io.EOF {
+			return nil, err
+		} else if err == io.EOF {
+			return nil, corruptf("%s: truncated", what)
+		}
 	}
 	body := buf[:length-4]
 	if crc32.Checksum(body, castagnoli) != binary.LittleEndian.Uint32(buf[length-4:]) {
@@ -249,7 +256,10 @@ func Open(f vfs.File) (*Reader, error) {
 		return nil, corruptf("footer points past end of file")
 	}
 	r := &Reader{f: f, size: size, entries: int(binary.LittleEndian.Uint64(foot[32:]))}
-	idx, err := readChecked(f, indexOff, indexLen, "index")
+	if r.data, r.unmap, err = vfs.Map(f); err != nil {
+		return nil, err
+	}
+	idx, err := r.readChecked(indexOff, indexLen, "index")
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +282,7 @@ func Open(f vfs.File) (*Reader, error) {
 		idx = idx[m:]
 		r.index = append(r.index, e)
 	}
-	if r.bloom, err = readChecked(f, bloomOff, bloomLen, "bloom"); err != nil {
+	if r.bloom, err = r.readChecked(bloomOff, bloomLen, "bloom"); err != nil {
 		return nil, err
 	}
 	return r, nil
@@ -281,8 +291,14 @@ func Open(f vfs.File) (*Reader, error) {
 // Entries is the number of entries in the table.
 func (r *Reader) Entries() int { return r.entries }
 
-// Close closes the underlying file.
-func (r *Reader) Close() error { return r.f.Close() }
+// Close unmaps and closes the underlying file. Slices returned by Get or an
+// iterator must not be used afterwards.
+func (r *Reader) Close() error {
+	if r.unmap != nil {
+		r.unmap()
+	}
+	return r.f.Close()
+}
 
 type blockEntry struct {
 	key, value []byte
@@ -291,7 +307,7 @@ type blockEntry struct {
 
 func (r *Reader) readBlock(i int) ([]blockEntry, error) {
 	e := r.index[i]
-	body, err := readChecked(r.f, e.offset, e.length, "data block")
+	body, err := r.readChecked(e.offset, e.length, "data block")
 	if err != nil {
 		return nil, err
 	}
@@ -324,13 +340,32 @@ func (r *Reader) Get(key []byte) (value []byte, tombstone, found bool, err error
 	if i == len(r.index) {
 		return nil, false, false, nil
 	}
-	ents, err := r.readBlock(i)
+	e := r.index[i]
+	body, err := r.readChecked(e.offset, e.length, "data block")
 	if err != nil {
 		return nil, false, false, err
 	}
-	j := sort.Search(len(ents), func(j int) bool { return bytes.Compare(ents[j].key, key) >= 0 })
-	if j < len(ents) && bytes.Equal(ents[j].key, key) {
-		return ents[j].value, ents[j].tombstone, true, nil
+	// Walk the block in order; entries are short and a block holds a few
+	// dozen, so this beats decoding it into a slice first.
+	for len(body) > 0 {
+		kind := body[0]
+		kl, n := binary.Uvarint(body[1:])
+		if n <= 0 {
+			return nil, false, false, corruptf("entry key length")
+		}
+		vl, m := binary.Uvarint(body[1+n:])
+		hdr := 1 + n + m
+		if m <= 0 || uint64(len(body)-hdr) < kl+vl || kind > kindTombstone {
+			return nil, false, false, corruptf("entry")
+		}
+		k := body[hdr : hdr+int(kl)]
+		switch c := bytes.Compare(k, key); {
+		case c == 0:
+			return body[hdr+int(kl) : hdr+int(kl+vl)], kind == kindTombstone, true, nil
+		case c > 0:
+			return nil, false, false, nil
+		}
+		body = body[hdr+int(kl+vl):]
 	}
 	return nil, false, false, nil
 }
